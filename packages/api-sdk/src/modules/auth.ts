@@ -1,5 +1,5 @@
 import type { ApiFetch } from "../client";
-import type { ApiEnvelope, LoginResponse } from "../types";
+import type { ApiEnvelope, LoginResponse, RefreshResponse } from "../types";
 
 export function createAuthApi(request: ApiFetch) {
   return {
@@ -13,6 +13,15 @@ export function createAuthApi(request: ApiFetch) {
       });
     },
 
+    refresh(refreshToken: string) {
+      return request<ApiEnvelope<RefreshResponse>>("/auth/refresh", {
+        method: "POST",
+        body: {
+          refreshToken
+        }
+      });
+    },
+
     me() {
       return request<
         ApiEnvelope<{
@@ -21,6 +30,7 @@ export function createAuthApi(request: ApiFetch) {
           firstName: string;
           lastName: string;
           roles: string[];
+          permissions: string[];
         }>
       >("/auth/me");
     }

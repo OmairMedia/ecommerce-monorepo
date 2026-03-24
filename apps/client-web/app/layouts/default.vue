@@ -1,7 +1,20 @@
+<script setup lang="ts">
+const { itemCount, ensureCart } = useCart();
+
+onMounted(() => {
+  ensureCart();
+});
+</script>
+
 <template>
   <div class="shell">
     <header class="header">
-      <NuxtLink to="/" class="brand">Client Web</NuxtLink>
+      <div class="header-inner">
+        <NuxtLink to="/" class="brand">Client Web</NuxtLink>
+        <nav class="nav">
+          <NuxtLink to="/cart" class="cart-link">Cart ({{ itemCount }})</NuxtLink>
+        </nav>
+      </div>
     </header>
     <main class="main">
       <slot />
@@ -23,10 +36,28 @@
   background: #ffffff;
 }
 
+.header-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .brand {
   font-weight: 700;
   text-decoration: none;
   color: #202431;
+}
+
+.nav {
+  display: flex;
+  gap: 14px;
+}
+
+.cart-link {
+  color: #202431;
+  text-decoration: none;
 }
 
 .main {

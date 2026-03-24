@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { buildProductWhere } from "./query.js";
 
 const listQuerySchema = z.object({
   q: z.string().optional(),
@@ -56,24 +57,7 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
     const query = listQuerySchema.parse(request.query);
 
     const products = await app.prisma.product.findMany({
-      where: {
-        name: query.q
-          ? {
-              contains: query.q,
-              mode: "insensitive"
-            }
-          : undefined,
-        status: query.status ?? "published",
-        categories: query.category
-          ? {
-              some: {
-                category: {
-                  slug: query.category
-                }
-              }
-            }
-          : undefined
-      },
+      where: buildProductWhere(query),
       include: {
         variants: true,
         categories: {
@@ -117,7 +101,10 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post("/admin/categories", { preHandler: app.requireRole(["admin"]) }, async (request, reply) => {
+  app.post(
+    "/admin/categories",
+    { preHandler: app.requirePermission(["catalog.categories.write"]) },
+    async (request, reply) => {
     const input = createCategorySchema.parse(request.body);
     const category = await app.prisma.category.create({
       data: {
@@ -131,9 +118,13 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       success: true,
       data: category
     });
-  });
+    }
+  );
 
-  app.get("/admin/categories", { preHandler: app.requireRole(["admin"]) }, async () => {
+  app.get(
+    "/admin/categories",
+    { preHandler: app.requirePermission(["catalog.categories.write"]) },
+    async () => {
     const categories = await app.prisma.category.findMany({
       orderBy: { name: "asc" }
     });
@@ -142,9 +133,13 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       success: true,
       data: categories
     };
-  });
+    }
+  );
 
-  app.put("/admin/categories/:id", { preHandler: app.requireRole(["admin"]) }, async (request, reply) => {
+  app.put(
+    "/admin/categories/:id",
+    { preHandler: app.requirePermission(["catalog.categories.write"]) },
+    async (request, reply) => {
     const params = z.object({ id: z.string().uuid() }).parse(request.params);
     const input = updateCategorySchema.parse(request.body);
 
@@ -161,9 +156,13 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       success: true,
       data: category
     });
-  });
+    }
+  );
 
-  app.delete("/admin/categories/:id", { preHandler: app.requireRole(["admin"]) }, async (request, reply) => {
+  app.delete(
+    "/admin/categories/:id",
+    { preHandler: app.requirePermission(["catalog.categories.write"]) },
+    async (request, reply) => {
     const params = z.object({ id: z.string().uuid() }).parse(request.params);
 
     const linkedProducts = await app.prisma.productCategory.count({
@@ -182,9 +181,13 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
         id: params.id
       }
     });
-  });
+    }
+  );
 
-  app.post("/admin/products", { preHandler: app.requireRole(["admin"]) }, async (request, reply) => {
+  app.post(
+    "/admin/products",
+    { preHandler: app.requirePermission(["catalog.products.write"]) },
+    async (request, reply) => {
     const input = createProductSchema.parse(request.body);
 
     const product = await app.prisma.product.create({
@@ -220,9 +223,13 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       success: true,
       data: product
     });
-  });
+    }
+  );
 
-  app.put("/admin/products/:id", { preHandler: app.requireRole(["admin"]) }, async (request, reply) => {
+  app.put(
+    "/admin/products/:id",
+    { preHandler: app.requirePermission(["catalog.products.write"]) },
+    async (request, reply) => {
     const params = z.object({ id: z.string().uuid() }).parse(request.params);
     const input = updateProductSchema.parse(request.body);
 
@@ -247,9 +254,13 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       success: true,
       data: product
     });
-  });
+    }
+  );
 
-  app.post("/admin/products/:id/publish", { preHandler: app.requireRole(["admin"]) }, async (request, reply) => {
+  app.post(
+    "/admin/products/:id/publish",
+    { preHandler: app.requirePermission(["catalog.products.publish"]) },
+    async (request, reply) => {
     const params = z.object({ id: z.string().uuid() }).parse(request.params);
     const product = await app.prisma.product.update({
       where: { id: params.id },
@@ -262,5 +273,6 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       success: true,
       data: product
     });
-  });
+    }
+  );
 };

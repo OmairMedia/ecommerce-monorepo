@@ -6,6 +6,7 @@
         <NuxtLink to="/products">Products</NuxtLink>
         <NuxtLink to="/products/new">New Product</NuxtLink>
         <NuxtLink to="/categories">Categories</NuxtLink>
+        <NuxtLink to="/orders">Orders</NuxtLink>
       </nav>
     </header>
     <main class="main">

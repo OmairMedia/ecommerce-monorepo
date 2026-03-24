@@ -1,13 +1,26 @@
 export { createApiClient, type ApiClientOptions } from "./client";
 export type {
   ApiEnvelope,
+  AddressInput,
+  Cart,
+  CartItem,
+  CartPayload,
+  CartStatus,
+  CartTotals,
   Category,
   CreateCategoryInput,
+  CreateCheckoutSessionInput,
   CreateProductInput,
+  CheckoutSession,
   ListProductsParams,
   LoginResponse,
+  Order,
+  OrderItem,
+  PaymentIntent,
+  PaymentIntentStatus,
   Product,
   ProductStatus,
   ProductVariant,
+  RefreshResponse,
   UpdateCategoryInput
 } from "./types";

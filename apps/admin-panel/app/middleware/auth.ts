@@ -1,7 +1,8 @@
 export default defineNuxtRouteMiddleware(() => {
-  const token = useCookie<string | null>("admin_access_token");
+  const accessToken = useCookie<string | null>("admin_access_token");
+  const refreshToken = useCookie<string | null>("admin_refresh_token");
 
-  if (!token.value) {
+  if (!accessToken.value && !refreshToken.value) {
     return navigateTo("/login");
   }
 });

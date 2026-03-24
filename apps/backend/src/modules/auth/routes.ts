@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
+import { resolveUserAccess } from "./access.js";
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -19,6 +20,10 @@ const loginSchema = z.object({
 const refreshSchema = z.object({
   refreshToken: z.string().min(1)
 });
+
+function refreshTokenExpiryDate(): Date {
+  return new Date(Date.now() + 1000 * 60 * 60 * 24 * 30);
+}
 
 function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -58,7 +63,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       include: {
         userRoles: {
           include: {
-            role: true
+            role: {
+              include: {
+                rolePermissions: {
+                  include: {
+                    permission: true
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -93,12 +106,13 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       return reply.unauthorized("Invalid credentials");
     }
 
-    const primaryRole = user.userRoles[0]?.role.name ?? "customer";
+    const access = resolveUserAccess(user.userRoles);
 
     const accessToken = await app.jwt.sign({
       sub: user.id,
       email: user.email,
-      role: primaryRole,
+      role: access.primaryRole,
+      permissions: access.permissions,
       type: "access"
     });
 
@@ -106,7 +120,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       {
         sub: user.id,
         email: user.email,
-        role: primaryRole,
+        role: access.primaryRole,
+        permissions: access.permissions,
         type: "refresh"
       },
       app.env.JWT_REFRESH_SECRET,
@@ -119,7 +134,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       data: {
         userId: user.id,
         tokenHash: tokenHash(refreshToken),
-        expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30)
+        expiresAt: refreshTokenExpiryDate()
       }
     });
 
@@ -133,7 +148,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
-          role: primaryRole
+          role: access.primaryRole,
+          permissions: access.permissions
         }
       }
     };
@@ -142,12 +158,19 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post("/auth/refresh", async (request, reply) => {
     const input = refreshSchema.parse(request.body);
 
-    let payload: { sub: string; email: string; role: string; type: string };
+    let payload: {
+      sub: string;
+      email: string;
+      role: string;
+      permissions?: string[];
+      type: string;
+    };
     try {
       payload = jwt.verify(input.refreshToken, app.env.JWT_REFRESH_SECRET) as {
         sub: string;
         email: string;
         role: string;
+        permissions?: string[];
         type: string;
       };
     } catch {
@@ -172,13 +195,43 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       sub: payload.sub,
       email: payload.email,
       role: payload.role,
+      permissions: payload.permissions || [],
       type: "access"
     });
+
+    const newRefreshToken = jwt.sign(
+      {
+        sub: payload.sub,
+        email: payload.email,
+        role: payload.role,
+        permissions: payload.permissions || [],
+        type: "refresh"
+      },
+      app.env.JWT_REFRESH_SECRET,
+      {
+        expiresIn: app.env.JWT_REFRESH_TTL as jwt.SignOptions["expiresIn"]
+      }
+    );
+
+    await app.prisma.$transaction([
+      app.prisma.refreshToken.update({
+        where: { id: savedToken.id },
+        data: { revokedAt: new Date() }
+      }),
+      app.prisma.refreshToken.create({
+        data: {
+          userId: payload.sub,
+          tokenHash: tokenHash(newRefreshToken),
+          expiresAt: refreshTokenExpiryDate()
+        }
+      })
+    ]);
 
     return {
       success: true,
       data: {
-        accessToken
+        accessToken,
+        refreshToken: newRefreshToken
       }
     };
   });
@@ -190,7 +243,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       include: {
         userRoles: {
           include: {
-            role: true
+            role: {
+              include: {
+                rolePermissions: {
+                  include: {
+                    permission: true
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -206,6 +267,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       };
     }
 
+    const access = resolveUserAccess(user.userRoles);
+
     return {
       success: true,
       data: {
@@ -213,7 +276,8 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
-        roles: user.userRoles.map((item) => item.role.name)
+        roles: access.roles,
+        permissions: access.permissions
       }
     };
   });

@@ -10,7 +10,9 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16),
   JWT_ACCESS_TTL: z.string().default("15m"),
   JWT_REFRESH_TTL: z.string().default("30d"),
-  CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001")
+  CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001"),
+  PAYMENT_PROVIDER: z.enum(["placeholder", "stripe"]).default("placeholder"),
+  STRIPE_SECRET_KEY: z.string().optional()
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

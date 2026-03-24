@@ -13,6 +13,8 @@
 - `sprint-plan-10-weeks.md` - timeline and sprint outcomes
 - `bootstrap-commands.md` - scaffold/setup commands
 - `env-matrix.md` - required environment variables by app
+- `progress.md` - current implementation status and priorities
+- `phase2-kickoff.md` - Phase 2 scope and acceptance criteria
 
 ## Recommended next docs (optional)
 - `adr/0001-backend-framework.md`

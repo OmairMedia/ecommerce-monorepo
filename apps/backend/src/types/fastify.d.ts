@@ -5,6 +5,9 @@ declare module "fastify" {
   interface FastifyInstance {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireRole: (roles: string[]) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    requirePermission: (
+      permissions: string[]
+    ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   }
 
   interface FastifyJWT {
@@ -12,12 +15,14 @@ declare module "fastify" {
       sub: string;
       email: string;
       role: string;
+      permissions: string[];
       type: "access" | "refresh";
     };
     user: {
       sub: string;
       email: string;
       role: string;
+      permissions: string[];
       type: "access" | "refresh";
     };
   }
