@@ -1,4 +1,5 @@
 import cors from "@fastify/cors";
+import rawBody from "fastify-raw-body";
 import sensible from "@fastify/sensible";
 import Fastify from "fastify";
 import { authRoutes } from "./modules/auth/routes.js";
@@ -19,6 +20,12 @@ export async function createApp() {
   await app.register(sensible);
   await app.register(cors, {
     origin: app.env.CORS_ORIGINS.split(",").map((value) => value.trim())
+  });
+  await app.register(rawBody, {
+    field: "rawBody",
+    global: false,
+    encoding: false,
+    runFirst: true
   });
 
   await app.register(prismaPlugin);

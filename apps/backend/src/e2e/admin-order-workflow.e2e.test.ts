@@ -110,14 +110,8 @@ describe("e2e admin order workflow", () => {
       url: "/api/v1/checkout/session",
       payload: {
         cartToken,
-        email: "admin-order-e2e@local.test",
-        shippingAddress: {
-          line1: "42 Workflow Ave",
-          city: "Testopolis",
-          state: "TS",
-          postalCode: "90001",
-          country: "US"
-        }
+        shippingMethod: "anonymous",
+        email: "admin-order-e2e@local.test"
       }
     });
     const checkoutPayload = readJson<{ data: { id: string } }>(checkoutResponse.payload);
@@ -152,6 +146,9 @@ describe("e2e admin order workflow", () => {
     });
     const orderPayload = readJson<{ data: { id: string } }>(orderResponse.payload);
     created.orderId = orderPayload.data.id;
+
+    const createdOrder = await app.prisma.order.findUnique({ where: { id: created.orderId } });
+    expect(createdOrder?.shippingMethod).toBe("anonymous");
 
     const customerEmail = `customer-${Date.now()}@local.test`;
     const registerCustomerResponse = await app.inject({
@@ -259,6 +256,48 @@ describe("e2e admin order workflow", () => {
     });
 
     expect(markFulfilledResponse.statusCode).toBe(200);
+
+    const markDeliveredResponse = await app.inject({
+      method: "PUT",
+      url: `/api/v1/admin/orders/${created.orderId}/shipment-status`,
+      headers: {
+        authorization: `Bearer ${adminLoginPayload.data.accessToken}`
+      },
+      payload: {
+        shipmentStatus: "delivered"
+      }
+    });
+
+    expect(markDeliveredResponse.statusCode).toBe(200);
+
+    const addShipmentEventResponse = await app.inject({
+      method: "POST",
+      url: `/api/v1/admin/orders/${created.orderId}/shipment-events`,
+      headers: {
+        authorization: `Bearer ${adminLoginPayload.data.accessToken}`
+      },
+      payload: {
+        type: "out_for_delivery",
+        note: "Courier picked up the parcel"
+      }
+    });
+
+    expect(addShipmentEventResponse.statusCode).toBe(200);
+
+    const listShipmentEventResponse = await app.inject({
+      method: "GET",
+      url: `/api/v1/admin/orders/${created.orderId}/shipment-events`,
+      headers: {
+        authorization: `Bearer ${adminLoginPayload.data.accessToken}`
+      }
+    });
+
+    expect(listShipmentEventResponse.statusCode).toBe(200);
+    const listShipmentEventsPayload = readJson<{
+      data: Array<{ type: string; note: string | null }>;
+    }>(listShipmentEventResponse.payload);
+    expect(listShipmentEventsPayload.data.length).toBeGreaterThan(0);
+    expect(listShipmentEventsPayload.data.some((event) => event.type === "out_for_delivery")).toBe(true);
 
     const updatedOrder = await app.prisma.order.findUnique({
       where: { id: created.orderId! }

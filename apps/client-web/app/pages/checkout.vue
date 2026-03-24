@@ -6,6 +6,7 @@ const { createSession, placeOrder, createPaymentIntent, confirmPaymentIntent, ca
 await ensureCart();
 
 const form = reactive({
+  shippingMethod: "standard" as "standard" | "anonymous",
   email: "",
   line1: "",
   line2: "",
@@ -32,15 +33,19 @@ async function submitCheckout() {
   try {
     await createSession({
       cartToken: cartToken.value,
+      shippingMethod: form.shippingMethod,
       email: form.email,
-      shippingAddress: {
-        line1: form.line1,
-        line2: form.line2 || undefined,
-        city: form.city,
-        state: form.state,
-        postalCode: form.postalCode,
-        country: form.country
-      }
+      shippingAddress:
+        form.shippingMethod === "standard"
+          ? {
+              line1: form.line1,
+              line2: form.line2 || undefined,
+              city: form.city,
+              state: form.state,
+              postalCode: form.postalCode,
+              country: form.country
+            }
+          : undefined
     });
 
     await createPaymentIntent(cartToken.value);
@@ -79,33 +84,44 @@ async function onCancelCheckout() {
     <div v-else class="checkout-grid">
       <form class="card" @submit.prevent="submitCheckout">
         <h2>Shipping Details</h2>
+        <fieldset class="shipping-methods">
+          <legend>Shipping Method</legend>
+          <label class="inline-option">
+            <input v-model="form.shippingMethod" type="radio" value="standard" />
+            Standard shipping
+          </label>
+          <label class="inline-option">
+            <input v-model="form.shippingMethod" type="radio" value="anonymous" />
+            Anonymous shipping (owner will arrange delivery)
+          </label>
+        </fieldset>
         <label>
           Email
           <input v-model="form.email" type="email" required />
         </label>
-        <label>
+        <label v-if="form.shippingMethod === 'standard'">
           Address Line 1
-          <input v-model="form.line1" required />
+          <input v-model="form.line1" :required="form.shippingMethod === 'standard'" />
         </label>
-        <label>
+        <label v-if="form.shippingMethod === 'standard'">
           Address Line 2
           <input v-model="form.line2" />
         </label>
-        <label>
+        <label v-if="form.shippingMethod === 'standard'">
           City
-          <input v-model="form.city" required />
+          <input v-model="form.city" :required="form.shippingMethod === 'standard'" />
         </label>
-        <label>
+        <label v-if="form.shippingMethod === 'standard'">
           State
-          <input v-model="form.state" required />
+          <input v-model="form.state" :required="form.shippingMethod === 'standard'" />
         </label>
-        <label>
+        <label v-if="form.shippingMethod === 'standard'">
           Postal Code
-          <input v-model="form.postalCode" required />
+          <input v-model="form.postalCode" :required="form.shippingMethod === 'standard'" />
         </label>
-        <label>
+        <label v-if="form.shippingMethod === 'standard'">
           Country
-          <input v-model="form.country" required />
+          <input v-model="form.country" :required="form.shippingMethod === 'standard'" />
         </label>
         <button type="submit" :disabled="placing">
           {{ placing ? "Processing Payment..." : "Pay and Place Order" }}
@@ -116,6 +132,7 @@ async function onCancelCheckout() {
       <aside class="card">
         <h2>Order Summary</h2>
         <p>Items: {{ cartState?.cart.items.length || 0 }}</p>
+        <p>Shipping: {{ form.shippingMethod }}</p>
         <p>Subtotal: ${{ cartState?.totals.subtotal || 0 }}</p>
         <p>Total: ${{ cartState?.totals.grandTotal || 0 }}</p>
         <p>Payment: {{ paymentStatus }}</p>
@@ -140,6 +157,21 @@ async function onCancelCheckout() {
   padding: 14px;
   display: grid;
   gap: 10px;
+}
+
+.shipping-methods {
+  border: 1px solid #dbe3f4;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.inline-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 label {

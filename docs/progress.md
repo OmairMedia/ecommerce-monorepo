@@ -4,7 +4,7 @@ Last updated: 2026-03-24
 
 ## Overall Status
 
-- Current phase: Phase 3 started (Stripe payment adapter baseline in progress)
+- Current phase: Phase 3 in progress (webhook reliability + observability baseline now implemented locally)
 - Completion estimate for Phase 1 scope: ~100%
 - Completion estimate for Phase 2 scope: ~100% (local environment)
 - Architecture direction is stable and implementation is now running code, not just planning docs.
@@ -86,7 +86,8 @@ Admin Panel:
 ## In Progress
 
 - Applying new Phase 2 migrations to shared dev/staging environments.
-- Stripe provider wiring and test-mode payment intent confirmation baseline.
+- Applying new Phase 3 migrations (`phase3_anonymous_shipping`, `phase3_shipment_timeline`) in shared dev/staging environments.
+- Applying new Phase 3 webhook reliability migration (`phase3_webhook_idempotency`) in shared dev/staging environments.
 
 ## Newly Completed (Session Update)
 
@@ -117,10 +118,31 @@ Admin Panel:
 - Updated payment intent API responses to include optional `clientSecret` for provider-driven checkout UI integration.
 - Added backend env configuration for `PAYMENT_PROVIDER` and `STRIPE_SECRET_KEY`.
 - Revalidated backend typecheck/tests and API SDK tests after payment provider integration.
+- Added `ShippingMethod` (`standard` / `anonymous`) to checkout sessions and orders.
+- Added checkout support for anonymous shipping without requiring shipping address fields.
+- Added owner order notification email flow for anonymous shipping orders (SMTP-backed with log fallback when SMTP is not configured).
+- Added admin shipment status endpoint (`PUT /api/v1/admin/orders/:id/shipment-status`) with `pending`/`delivered` semantics.
+- Updated admin orders UI to show shipping method + shipment status and allow marking shipments delivered.
+- Updated client checkout UI to allow selecting standard vs anonymous shipping.
+- Created and applied Prisma migration `20260324142736_phase3_anonymous_shipping` on local database.
+- Revalidated backend typecheck/tests, SDK tests, and both frontend builds after shipping workflow changes.
+- Added shipment timeline model/events and admin APIs (`list/create shipment events`).
+- Added admin order detail shipment timeline UI with actions for `packed`, `out_for_delivery`, and `delivered` events.
+- Added Stripe webhook endpoint with signature verification (`POST /api/v1/payments/webhooks/stripe`) and payment/order state sync.
+- Added raw-body webhook support for Stripe signature validation in Fastify.
+- Added backend E2E test coverage for Stripe webhook success sync flow.
+- Created and applied Prisma migration `20260324144052_phase3_shipment_timeline` on local database.
+- Revalidated backend typecheck/tests (including new webhook + shipment timeline tests), SDK tests, and frontend builds.
+- Added webhook idempotency persistence (`WebhookEvent`) with provider+event unique keys, attempts tracking, and processed/ignored/failed status lifecycle.
+- Added duplicate webhook short-circuit behavior and retry-safe failed-event reprocessing path.
+- Added state drift/error observability logs for unmatched webhook intents and core checkout/payment/order/shipment transitions.
+- Added E2E assertion for duplicate Stripe webhook handling and persisted webhook event status.
+- Created and applied Prisma migration `20260324145141_phase3_webhook_idempotency` on local database.
+- Revalidated backend typecheck/tests, SDK tests, and both frontend builds after webhook reliability + observability updates.
 
 ## Next Priorities
 
 1. Apply `phase2_cart_checkout_orders`, `phase2_inventory_reservation`, and `phase2_payment_placeholder` migrations in shared dev/staging environments.
-2. Implement Stripe webhook handling (payment intent events) and signature verification.
-3. Begin Phase 3: shipping provider abstraction and shipment lifecycle baseline.
-4. Add production-grade observability around checkout/payment/order transitions.
+2. Apply `phase3_anonymous_shipping` and `phase3_shipment_timeline` migrations in shared dev/staging environments.
+3. Apply `phase3_webhook_idempotency` migration in shared dev/staging environments.
+4. Wire structured logs into centralized monitoring dashboards/alerts for drift and transition anomalies.

@@ -23,6 +23,16 @@ async function updateStatus(orderId: string, status: Order["status"]) {
     updatingId.value = null;
   }
 }
+
+async function updateShipmentStatus(orderId: string, shipmentStatus: "pending" | "delivered") {
+  updatingId.value = orderId;
+  try {
+    await api.orders.adminUpdateShipmentStatus(orderId, shipmentStatus);
+    await refresh();
+  } finally {
+    updatingId.value = null;
+  }
+}
 </script>
 
 <template>
@@ -36,6 +46,8 @@ async function updateStatus(orderId: string, status: Order["status"]) {
         <tr>
           <th>Order #</th>
           <th>Status</th>
+          <th>Shipping</th>
+          <th>Shipment</th>
           <th>Total</th>
           <th>Created</th>
           <th>Actions</th>
@@ -47,6 +59,8 @@ async function updateStatus(orderId: string, status: Order["status"]) {
             <NuxtLink :to="`/orders/${order.id}`">{{ order.orderNumber }}</NuxtLink>
           </td>
           <td>{{ order.status }}</td>
+          <td>{{ order.shippingMethod }}</td>
+          <td>{{ order.fulfillmentStatus === "fulfilled" ? "delivered" : "pending" }}</td>
           <td>${{ order.grandTotal }}</td>
           <td>{{ new Date(order.createdAt).toLocaleString() }}</td>
           <td class="actions">
@@ -55,6 +69,9 @@ async function updateStatus(orderId: string, status: Order["status"]) {
             </button>
             <button :disabled="updatingId === order.id" @click="updateStatus(order.id, 'fulfilled')">
               Mark Fulfilled
+            </button>
+            <button :disabled="updatingId === order.id" @click="updateShipmentStatus(order.id, 'delivered')">
+              Mark Delivered
             </button>
             <button :disabled="updatingId === order.id" class="danger" @click="updateStatus(order.id, 'cancelled')">
               Cancel

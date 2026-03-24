@@ -26,4 +26,8 @@ declare module "fastify" {
       type: "access" | "refresh";
     };
   }
+
+  interface FastifyRequest {
+    rawBody?: Buffer;
+  }
 }

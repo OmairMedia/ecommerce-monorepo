@@ -1,16 +1,11 @@
-import type { AddressInput } from "@packages/api-sdk";
+import type { CreateCheckoutSessionInput } from "@packages/api-sdk";
 
 export function useCheckout() {
   const api = useApi();
   const checkoutSessionId = useState<string | null>("checkout-session-id", () => null);
   const paymentIntentId = useState<string | null>("payment-intent-id", () => null);
 
-  async function createSession(input: {
-    cartToken: string;
-    email: string;
-    shippingAddress: AddressInput;
-    billingAddress?: AddressInput;
-  }) {
+  async function createSession(input: CreateCheckoutSessionInput) {
     const response = await api.checkout.createSession(input);
     checkoutSessionId.value = response.data.id;
     return response.data;

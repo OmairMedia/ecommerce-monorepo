@@ -16,6 +16,7 @@ export type {
   LoginResponse,
   Order,
   OrderItem,
+  ShipmentEvent,
   PaymentIntent,
   PaymentIntentStatus,
   Product,

@@ -1,7 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { logStateTransition } from "../../lib/observability.js";
 import { calculateCartTotals } from "../cart/service.js";
+import { sendAnonymousOrderNotification } from "../notifications/email.js";
 import { buildOrderItems, generateOrderNumber } from "../orders/service.js";
 
 const addressSchema = z.object({
@@ -15,9 +17,18 @@ const addressSchema = z.object({
 
 const createSessionSchema = z.object({
   cartToken: z.string().min(1),
+  shippingMethod: z.enum(["standard", "anonymous"]).default("standard"),
   email: z.string().email(),
-  shippingAddress: addressSchema,
+  shippingAddress: addressSchema.optional(),
   billingAddress: addressSchema.optional()
+}).superRefine((value, ctx) => {
+  if (value.shippingMethod === "standard" && !value.shippingAddress) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Shipping address is required for standard shipping",
+      path: ["shippingAddress"]
+    });
+  }
 });
 
 const placeOrderSchema = z.object({
@@ -171,9 +182,10 @@ export const checkoutRoutes: FastifyPluginAsync = async (app) => {
           data: {
             cartId: cart.id,
             status: "started",
+            shippingMethod: input.shippingMethod,
             email: input.email,
-            shippingAddress: input.shippingAddress,
-            billingAddress: input.billingAddress || input.shippingAddress,
+            shippingAddress: input.shippingAddress ?? Prisma.JsonNull,
+            billingAddress: input.billingAddress || input.shippingAddress || Prisma.JsonNull,
             subtotal: totals.subtotal,
             discountTotal: totals.discountTotal,
             taxTotal: totals.taxTotal,
@@ -188,6 +200,18 @@ export const checkoutRoutes: FastifyPluginAsync = async (app) => {
       const message = error instanceof Error ? error.message : "Unable to reserve inventory";
       return reply.conflict(message);
     }
+
+    logStateTransition(app.log, {
+      domain: "checkout",
+      entityId: checkoutSession.id,
+      event: "session_created",
+      to: checkoutSession.status,
+      source: "api",
+      metadata: {
+        cartId: checkoutSession.cartId,
+        shippingMethod: checkoutSession.shippingMethod
+      }
+    });
 
     return {
       success: true,
@@ -268,6 +292,18 @@ export const checkoutRoutes: FastifyPluginAsync = async (app) => {
       });
     });
 
+    logStateTransition(app.log, {
+      domain: "checkout",
+      entityId: checkoutSession.id,
+      event: "cancel",
+      from: "started",
+      to: "cancelled",
+      source: "api",
+      metadata: {
+        cartId: checkoutSession.cartId
+      }
+    });
+
     return {
       success: true,
       data: {
@@ -333,9 +369,10 @@ export const checkoutRoutes: FastifyPluginAsync = async (app) => {
           cartId: checkoutSession.cart.id,
           checkoutSessionId: checkoutSession.id,
           customerEmail: checkoutSession.email,
+          shippingMethod: checkoutSession.shippingMethod,
           paymentIntentId: paymentIntent.id,
           status: "pending",
-          paymentStatus: "unpaid",
+          paymentStatus: paymentIntent.status === "succeeded" ? "paid" : "unpaid",
           fulfillmentStatus: "unfulfilled",
           subtotal: checkoutSession.subtotal,
           discountTotal: checkoutSession.discountTotal,
@@ -394,6 +431,44 @@ export const checkoutRoutes: FastifyPluginAsync = async (app) => {
       });
 
       return createdOrder;
+    });
+
+    if (order.shippingMethod === "anonymous") {
+      await sendAnonymousOrderNotification(app.env, app.log, {
+        orderNumber: order.orderNumber,
+        customerEmail: order.customerEmail,
+        grandTotal: order.grandTotal.toString(),
+        currency: order.currency
+      }).catch((error: unknown) => {
+        app.log.error({ err: error, orderId: order.id }, "Failed to send anonymous order notification");
+      });
+    }
+
+    logStateTransition(app.log, {
+      domain: "checkout",
+      entityId: checkoutSession.id,
+      event: "place_order",
+      from: "started",
+      to: "completed",
+      source: "api",
+      metadata: {
+        orderId: order.id,
+        paymentIntentId: paymentIntent.id
+      }
+    });
+
+    logStateTransition(app.log, {
+      domain: "order",
+      entityId: order.id,
+      event: "created",
+      from: null,
+      to: order.status,
+      source: "api",
+      metadata: {
+        checkoutSessionId: checkoutSession.id,
+        paymentStatus: order.paymentStatus,
+        shippingMethod: order.shippingMethod
+      }
     });
 
     return {

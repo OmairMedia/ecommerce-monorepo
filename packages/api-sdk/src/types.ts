@@ -92,6 +92,7 @@ export type CheckoutSession = {
   id: string;
   cartId: string;
   status: "started" | "completed" | "cancelled";
+  shippingMethod: "standard" | "anonymous";
   email: string | null;
   shippingAddress: AddressInput | null;
   billingAddress: AddressInput | null;
@@ -133,9 +134,18 @@ export type OrderItem = {
   lineTotal: string;
 };
 
+export type ShipmentEvent = {
+  id: string;
+  orderId: string;
+  type: "packed" | "out_for_delivery" | "delivered";
+  note: string | null;
+  createdAt: string;
+};
+
 export type Order = {
   id: string;
   orderNumber: string;
+  shippingMethod: "standard" | "anonymous";
   status: "pending" | "paid" | "fulfilled" | "cancelled";
   paymentStatus: "unpaid" | "paid" | "failed";
   fulfillmentStatus: "unfulfilled" | "fulfilled";
@@ -148,6 +158,7 @@ export type Order = {
   currency: string;
   createdAt: string;
   items: OrderItem[];
+  shipmentEvents?: ShipmentEvent[];
 };
 
 export type LoginResponse = {
@@ -201,7 +212,8 @@ export type CreateProductInput = {
 
 export type CreateCheckoutSessionInput = {
   cartToken: string;
+  shippingMethod?: "standard" | "anonymous";
   email: string;
-  shippingAddress: AddressInput;
+  shippingAddress?: AddressInput;
   billingAddress?: AddressInput;
 };

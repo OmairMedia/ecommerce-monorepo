@@ -148,6 +148,7 @@ model CheckoutSession {
   id              String          @id @default(uuid())
   cartId           String
   status           CheckoutStatus  @default(started)
+  shippingMethod   ShippingMethod  @default(standard)
   email            String?
   shippingAddress  Json?
   billingAddress   Json?
@@ -173,6 +174,7 @@ model Order {
   checkoutSessionId String?            @unique
   paymentIntentId   String?            @unique
   customerEmail     String?
+   shippingMethod    ShippingMethod     @default(standard)
   status            OrderStatus        @default(pending)
   paymentStatus     OrderPaymentStatus @default(unpaid)
   fulfillmentStatus FulfillmentStatus  @default(unfulfilled)
@@ -189,6 +191,32 @@ model Order {
   checkoutSession   CheckoutSession?   @relation(fields: [checkoutSessionId], references: [id], onDelete: SetNull)
   paymentIntent     PaymentIntent?     @relation(fields: [paymentIntentId], references: [id], onDelete: SetNull)
   items             OrderItem[]
+  shipmentEvents    ShipmentEvent[]
+}
+
+model ShipmentEvent {
+  id        String            @id @default(uuid())
+  orderId   String
+  type      ShipmentEventType
+  note      String?
+  createdAt DateTime          @default(now())
+  order     Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model WebhookEvent {
+  id           String             @id @default(uuid())
+  provider     String
+  eventId      String
+  type         String
+  status       WebhookEventStatus @default(received)
+  attempts     Int                @default(1)
+  payload      String?
+  errorMessage String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  processedAt  DateTime?
+
+  @@unique([provider, eventId])
 }
 
 model PaymentIntent {
@@ -259,5 +287,23 @@ enum PaymentIntentStatus {
   requires_payment_method
   processing
   succeeded
+  failed
+}
+
+enum ShippingMethod {
+  standard
+  anonymous
+}
+
+enum ShipmentEventType {
+  packed
+  out_for_delivery
+  delivered
+}
+
+enum WebhookEventStatus {
+  received
+  processed
+  ignored
   failed
 }
